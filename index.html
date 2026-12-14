@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Velocity — Keyboard Car Racing</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Live HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-card pos-card">
+          <div class="label">POSITION</div>
+          <div class="value"><span id="hud-pos">1</span><span class="sub">/ 4</span></div>
+        </div>
+
+        <div class="hud-card lap-card">
+          <div class="label">LAP</div>
+          <div class="value"><span id="hud-lap">1</span><span class="sub">/ 3</span></div>
+        </div>
+
+        <div class="hud-card time-card">
+          <div class="time-row">
+            <span class="label">TIME</span>
+            <span id="hud-time" class="mono">00:00.00</span>
+          </div>
+          <div class="time-row">
+            <span class="label">BEST</span>
+            <span id="hud-best" class="mono muted">--:--.--</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-pause" class="icon-btn" title="Pause (P / Esc)" aria-label="Pause Game">⏸</button>
+        </div>
+      </div>
+
+      <!-- Countdown Banner -->
+      <div id="countdown-banner" class="countdown hidden">3</div>
+      <div id="lap-toast" class="lap-toast hidden">LAP 2</div>
+
+      <div class="hud-bottom">
+        <!-- Keycap Visual Feedback -->
+        <div class="hud-card keys-card">
+          <div class="keys-grid">
+            <div class="key-spacer"></div>
+            <div class="keycap" data-key="up" title="Accelerate (W / Up)">W<span class="alt">▲</span></div>
+            <div class="key-spacer"></div>
+            <div class="keycap" data-key="left" title="Steer Left (A / Left)">A<span class="alt">◀</span></div>
+            <div class="keycap" data-key="down" title="Brake / Reverse (S / Down)">S<span class="alt">▼</span></div>
+            <div class="keycap" data-key="right" title="Steer Right (D / Right)">D<span class="alt">▶</span></div>
+          </div>
+          <div class="keys-extras">
+            <div class="keycap wide" data-key="drift" title="Handbrake Drift (Space)">SPACE <span class="tag">DRIFT</span></div>
+            <div class="keycap wide" data-key="boost" title="Nitro Boost (Shift)">SHIFT <span class="tag">NITRO</span></div>
+          </div>
+        </div>
+
+        <!-- Speedometer & Nitro -->
+        <div class="hud-card speed-card">
+          <div class="speed-readout">
+            <span id="hud-speed" class="speed-num">0</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
+          <div class="nitro-wrap">
+            <div class="nitro-label">
+              <span>NITRO</span>
+              <span id="hud-nitro-pct">100%</span>
+            </div>
+            <div class="nitro-bar">
+              <div id="hud-nitro-fill" class="nitro-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Minimap -->
+        <div class="hud-card minimap-card">
+          <canvas id="minimap-canvas" width="160" height="120"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start / Track Select Overlay -->
+    <div id="menu-overlay" class="overlay">
+      <div class="panel menu-panel">
+        <div class="badge">ARCADE MOTORSPORT</div>
+        <h1>APEX <span class="accent">VELOCITY</span></h1>
+        <p class="subtitle">Drift corners, slipstream rivals, and ignite nitro with your keyboard.</p>
+
+        <div class="section-title">SELECT CIRCUIT</div>
+        <div id="track-selector" class="track-grid"></div>
+
+        <div class="controls-legend">
+          <div class="legend-item"><kbd>W</kbd> / <kbd>↑</kbd> Accelerate</div>
+          <div class="legend-item"><kbd>S</kbd> / <kbd>↓</kbd> Brake / Reverse</div>
+          <div class="legend-item"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Steer</div>
+          <div class="legend-item"><kbd>Space</kbd> Drift (charges Nitro)</div>
+          <div class="legend-item"><kbd>Shift</kbd> Nitro Boost</div>
+          <div class="legend-item"><kbd>R</kbd> Restart · <kbd>P</kbd> Pause</div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-start" class="primary-btn">SOLO RACE</button>
+          <button id="btn-open-mp" class="secondary-btn mp-btn">PLAY WITH FRIENDS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multiplayer Lobby Overlay -->
+    <div id="mp-overlay" class="overlay hidden">
+      <div class="panel mp-panel">
+        <div class="mp-header">
+          <div>
+            <div class="badge">ONLINE MULTIPLAYER</div>
+            <h2>RACE LOBBY</h2>
+          </div>
+          <button id="btn-mp-back" class="icon-btn" title="Back to Menu">✕</button>
+        </div>
+
+        <div class="mp-name-row">
+          <label class="label" for="mp-name">YOUR NAME</label>
+          <input id="mp-name" class="mp-input" type="text" maxlength="14" placeholder="RACER" value="RACER" />
+        </div>
+
+        <!-- Step 1: Create or Join -->
+        <div id="mp-connect-view" class="mp-connect-grid">
+          <div class="mp-box">
+            <div class="section-title">HOST A ROOM</div>
+            <p class="track-meta">Create a room and send the invite link to your friend.</p>
+            <button id="btn-create-room" class="primary-btn">CREATE ROOM</button>
+          </div>
+          <div class="mp-box">
+            <div class="section-title">JOIN A ROOM</div>
+            <input id="mp-code-input" class="mp-input code-input" type="text" maxlength="4" placeholder="CODE (e.g. AB12)" />
+            <button id="btn-join-room" class="secondary-btn">JOIN ROOM</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Inside Room -->
+        <div id="mp-room-view" class="hidden">
+          <div class="room-banner">
+            <div>
+              <div class="label">ROOM CODE</div>
+              <div id="mp-room-code" class="room-code">----</div>
+            </div>
+            <button id="btn-copy-link" class="copy-btn">COPY INVITE LINK</button>
+          </div>
+
+          <div class="section-title">RACERS (<span id="mp-player-count">1</span>/4)</div>
+          <div id="mp-players-list" class="standings-list"></div>
+
+          <div class="mp-options">
+            <label class="mp-check">
+              <input id="mp-fill-ai" type="checkbox" checked />
+              <span>Fill empty slots with AI bots</span>
+            </label>
+            <div id="mp-track-info" class="track-meta"></div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-mp-start" class="primary-btn">START MULTIPLAYER RACE</button>
+            <button id="btn-leave-room" class="secondary-btn">LEAVE ROOM</button>
+          </div>
+          <div id="mp-wait-msg" class="mp-wait hidden">Waiting for host to start the race…</div>
+        </div>
+
+        <div id="mp-error" class="mp-error hidden"></div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="panel small-panel">
+        <h2>RACE PAUSED</h2>
+        <div class="btn-stack">
+          <button id="btn-resume" class="primary-btn">RESUME</button>
+          <button id="btn-restart" class="secondary-btn">RESTART RACE</button>
+          <button id="btn-quit" class="secondary-btn">CHANGE TRACK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finish Overlay -->
+    <div id="finish-overlay" class="overlay hidden">
+      <div class="panel finish-panel">
+        <div id="finish-badge" class="badge">RACE COMPLETE</div>
+        <h2 id="finish-title">1ST PLACE!</h2>
+        <div id="finish-stats" class="stats-grid"></div>
+        <div id="standings-list" class="standings-list"></div>
+        <div class="btn-row">
+          <button id="btn-race-again" class="primary-btn">RACE AGAIN</button>
+          <button id="btn-change-track" class="secondary-btn">TRACK SELECT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
